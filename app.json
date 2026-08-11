@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "mhike-rn",
+    "name": "M-Hike",
     "slug": "mhike-rn",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -20,6 +20,37 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "mapboxToken": ""
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow M-Hike to use your location to attach GPS coordinates to your hikes and record trail position."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow M-Hike to access your photos to attach images to hikes and observations.",
+          "cameraPermission": "Allow M-Hike to use your camera to take photos of hikes and observations."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow M-Hike to use your camera to capture photos."
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing",
+      "expo-status-bar",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "@rnmapbox/maps",
+      "@react-native-community/datetimepicker"
+    ]
   }
 }
