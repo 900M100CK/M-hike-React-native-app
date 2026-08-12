@@ -25,9 +25,13 @@ interface HikeCardProps {
   onPress: () => void;
   /** Fired when the trailing delete action is pressed. */
   onDelete?: () => void;
+  /** Fired when the publish action is pressed. */
+  onPublish?: () => void;
+  /** Author email when shown on public feed. */
+  authorEmail?: string;
 }
 
-export const HikeCard = ({ hike, onPress, onDelete }: HikeCardProps) => {
+export const HikeCard = ({ hike, onPress, onDelete, onPublish, authorEmail }: HikeCardProps) => {
   return (
     <Pressable
       onPress={onPress}
@@ -56,10 +60,30 @@ export const HikeCard = ({ hike, onPress, onDelete }: HikeCardProps) => {
             </Text>
             <DifficultyBadge difficulty={hike.difficulty} />
           </View>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {hike.location} · {hike.date}
-          </Text>
+          {authorEmail ? (
+            <Text style={styles.authorText} numberOfLines={1}>
+              By: {authorEmail}
+            </Text>
+          ) : (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {hike.location} · {hike.date}
+            </Text>
+          )}
         </View>
+
+        {onPublish ? (
+          <Pressable
+            onPress={onPublish}
+            style={({ pressed }) => [
+              styles.publishButton,
+              pressed && styles.publishPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Publish hike"
+          >
+            <Icon source="share-variant-outline" size={20} color={colors.primary} />
+          </Pressable>
+        ) : null}
 
         {onDelete ? (
           <Pressable
@@ -179,5 +203,17 @@ const styles = StyleSheet.create({
     ...typography.labelLarge,
     color: colors.primary,
     fontWeight: '700',
+  },
+  publishButton: {
+    padding: spacing.xs,
+    borderRadius: spacing.sm,
+  },
+  publishPressed: {
+    backgroundColor: colors.surfaceVariant,
+  },
+  authorText: {
+    ...typography.bodyMedium,
+    color: colors.primary,
+    fontWeight: '500',
   },
 });

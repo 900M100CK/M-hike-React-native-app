@@ -45,16 +45,32 @@ try {
 type Props = NativeStackScreenProps<RootStackParamList, 'HikeMap'>;
 
 export default function HikeMapScreen({ navigation, route }: Props) {
-  const { hikeId } = route.params;
+  const { hikeId, isOnline, latitude, longitude, name } = route.params;
   const hikes = useHikeStore((s) => s.hikes);
 
   const [hike, setHike] = useState<Hike | null>(() => {
+    if (isOnline) {
+      return {
+        id: hikeId,
+        name: name || 'Online Hike',
+        location: 'Public Location',
+        date: '',
+        parkingAvailable: false,
+        lengthKm: 0,
+        difficulty: 'Easy',
+        isSynced: true,
+        estimatedDurationMin: 0,
+        actualDurationMin: 0,
+        latitude: latitude,
+        longitude: longitude,
+      } as Hike;
+    }
     return hikes.find((h) => h.id === hikeId) ?? null;
   });
   const [loading, setLoading] = useState(hike == null);
 
   useEffect(() => {
-    if (hike != null) return;
+    if (isOnline || hike != null) return;
 
     getDatabase()
       .then((db) => getHikeById(db, hikeId))
@@ -71,7 +87,7 @@ export default function HikeMapScreen({ navigation, route }: Props) {
         navigation.goBack();
       })
       .finally(() => setLoading(false));
-  }, [hike, hikeId, navigation]);
+  }, [hike, hikeId, isOnline, navigation]);
 
   useEffect(() => {
     if (!loading && hike) {

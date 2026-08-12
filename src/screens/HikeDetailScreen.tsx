@@ -63,22 +63,25 @@ const InfoRow = ({ label, value }: { label: string; value: string }) => (
 );
 
 export default function HikeDetailScreen({ navigation, route }: Props) {
-  const { hikeId } = route.params;
+  const { hikeId, isOnline, publicHike } = route.params;
 
   const hikes = useHikeStore((s) => s.hikes);
-  const hike = hikes.find((h) => h.id === hikeId) ?? null;
+  const hike = isOnline ? null : (hikes.find((h) => h.id === hikeId) ?? null);
   const [fallback, setFallback] = useState<Hike | null>(null);
 
-  const observations = useObservationStore((s) => s.observations);
-  const obsLoading = useObservationStore((s) => s.loading);
-  const obsError = useObservationStore((s) => s.error);
+  const localObservations = useObservationStore((s) => s.observations);
+  const obsLoading = isOnline ? false : useObservationStore((s) => s.loading);
+  const obsError = isOnline ? null : useObservationStore((s) => s.error);
   const loadObservations = useObservationStore((s) => s.loadObservations);
   const deleteObservation = useObservationStore((s) => s.deleteObservation);
 
-  const resolvedHike = hike ?? fallback;
+  const resolvedHike = isOnline ? (publicHike as Hike) : (hike ?? fallback);
+  const observations = isOnline 
+    ? (publicHike?.observations || []) 
+    : localObservations;
 
   useEffect(() => {
-    if (hike != null) {
+    if (isOnline || hike != null) {
       return;
     }
     let cancelled = false;
@@ -95,14 +98,15 @@ export default function HikeDetailScreen({ navigation, route }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [hike, hikeId]);
+  }, [hike, hikeId, isOnline]);
 
   useEffect(() => {
+    if (isOnline) return;
     loadObservations(hikeId);
     return () => {
       useObservationStore.getState().clearObservations();
     };
-  }, [hikeId, loadObservations]);
+  }, [hikeId, loadObservations, isOnline]);
 
   useEffect(() => {
     if (resolvedHike) {
@@ -168,8 +172,8 @@ export default function HikeDetailScreen({ navigation, route }: Props) {
   const renderObservation = ({ item }: { item: Observation }) => (
     <ObservationCard
       observation={item}
-      onEdit={() => navigation.navigate('AddObservation', { hikeId: hikeData.id, obsId: item.id })}
-      onDelete={() => confirmDeleteObservation(item)}
+      onEdit={isOnline ? undefined : () => navigation.navigate('AddObservation', { hikeId: hikeData.id, obsId: item.id })}
+      onDelete={isOnline ? undefined : () => confirmDeleteObservation(item)}
     />
   );
 
@@ -177,6 +181,9 @@ export default function HikeDetailScreen({ navigation, route }: Props) {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.card}>
         <Text style={styles.hikeName}>{hikeData.name}</Text>
+        {isOnline && (publicHike as any)?.authorEmail ? (
+          <InfoRow label="Posted By" value={(publicHike as any).authorEmail} />
+        ) : null}
         <InfoRow label="Location" value={hikeData.location || '—'} />
         <InfoRow label="Date" value={hikeData.date} />
         <InfoRow
@@ -195,21 +202,35 @@ export default function HikeDetailScreen({ navigation, route }: Props) {
 
       <View style={styles.actionRow}>
         <Pressable
-          onPress={() => navigation.navigate('HikeMap', { hikeId: hikeData.id })}
+          onPress={() => {
+            if (isOnline) {
+              navigation.navigate('HikeMap', {
+                hikeId: hikeData.id,
+                isOnline: true,
+                latitude: hikeData.latitude,
+                longitude: hikeData.longitude,
+                name: hikeData.name,
+              });
+            } else {
+              navigation.navigate('HikeMap', { hikeId: hikeData.id });
+            }
+          }}
           style={({ pressed }) => [styles.outlinedButton, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="View map"
         >
           <Text style={styles.outlinedButtonText}>View Map</Text>
         </Pressable>
-        <Pressable
-          onPress={() => navigation.navigate('AddHike', { hikeId: hikeData.id })}
-          style={({ pressed }) => [styles.outlinedButton, pressed && styles.pressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Edit hike"
-        >
-          <Text style={styles.outlinedButtonText}>Edit Hike</Text>
-        </Pressable>
+        {!isOnline && (
+          <Pressable
+            onPress={() => navigation.navigate('AddHike', { hikeId: hikeData.id })}
+            style={({ pressed }) => [styles.outlinedButton, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Edit hike"
+          >
+            <Text style={styles.outlinedButtonText}>Edit Hike</Text>
+          </Pressable>
+        )}
         <Pressable
           onPress={handleExportPdf}
           disabled={exportingPdf}
@@ -263,14 +284,16 @@ export default function HikeDetailScreen({ navigation, route }: Props) {
 
       <View style={styles.obsHeader}>
         <Text style={styles.obsHeaderTitle}>Observations</Text>
-        <Pressable
-          onPress={() => navigation.navigate('AddObservation', { hikeId: hikeData.id })}
-          style={({ pressed }) => [styles.addObsButton, pressed && styles.pressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Add observation"
-        >
-          <Text style={styles.addObsButtonText}>+ Add</Text>
-        </Pressable>
+        {!isOnline && (
+          <Pressable
+            onPress={() => navigation.navigate('AddObservation', { hikeId: hikeData.id })}
+            style={({ pressed }) => [styles.addObsButton, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Add observation"
+          >
+            <Text style={styles.addObsButtonText}>+ Add</Text>
+          </Pressable>
+        )}
       </View>
 
       {obsLoading && observations.length === 0 ? (

@@ -106,3 +106,61 @@ export const fetchObservations = async (
   }
   return [];
 };
+
+/** Publish a hike with its observations to the public online feed. */
+export const publishPublicHike = async (
+  uid: string,
+  email: string,
+  hike: Hike,
+  observations: Observation[]
+): Promise<void> => {
+  try {
+    const publicRef = ref(database, `public_hikes/${uid}_${hike.id}`);
+    const payload = cleanPayload({
+      ...hike,
+      authorUid: uid,
+      authorEmail: email,
+      publishedAt: new Date().toISOString(),
+      observations: observations,
+    });
+    await set(publicRef, payload);
+  } catch (error) {
+    console.warn('[Firebase Sync] Publish public hike failed:', error);
+    throw error;
+  }
+};
+
+/** Remove a published hike from the public online feed. */
+export const removePublicHike = async (uid: string, hikeId: number): Promise<void> => {
+  try {
+    const publicRef = ref(database, `public_hikes/${uid}_${hikeId}`);
+    await remove(publicRef);
+  } catch (error) {
+    console.warn('[Firebase Sync] Remove public hike failed:', error);
+    throw error;
+  }
+};
+
+/** Fetch all public online hikes from the feed. */
+export const fetchPublicHikes = async (): Promise<any[]> => {
+  try {
+    const publicHikesRef = ref(database, 'public_hikes');
+    const snapshot = await get(publicHikesRef);
+    if (snapshot.exists()) {
+      const data = snapshot.val();
+      if (!data) return [];
+      
+      const hikes = Object.values(data).filter(Boolean) as any[];
+      return hikes.map(hike => {
+        if (hike && hike.observations && !Array.isArray(hike.observations)) {
+          hike.observations = Object.values(hike.observations).filter(Boolean);
+        }
+        return hike;
+      });
+    }
+  } catch (error) {
+    console.warn('[Firebase Sync] Fetch public hikes failed:', error);
+  }
+  return [];
+};
+

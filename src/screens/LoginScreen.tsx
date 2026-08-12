@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import { FormField } from '../components/FormField';
 import { signIn, signUp } from '../services/firebaseAuth';
@@ -29,33 +31,28 @@ export default function LoginScreen() {
   const [passwordError, setPasswordError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
 
   const validate = (): boolean => {
     const trimmedEmail = email.trim();
-    let valid = true;
 
-    if (!trimmedEmail) {
-      setEmailError('Email is required.');
-      valid = false;
-    } else if (!EMAIL_RE.test(trimmedEmail)) {
-      setEmailError('Enter a valid email address.');
-      valid = false;
-    } else {
-      setEmailError(undefined);
+    if (!trimmedEmail || !password) {
+      Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ email và mật khẩu.');
+      return false;
+    }
+
+    if (!EMAIL_RE.test(trimmedEmail)) {
+      Alert.alert('Lỗi', 'Email không hợp lệ.');
+      return false;
     }
 
     const PASSWORD_RE = /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!])(?=\S+$).{8,}$/;
-    if (!password) {
-      setPasswordError('Password is required.');
-      valid = false;
-    } else if (!PASSWORD_RE.test(password)) {
-      setPasswordError('Password must be at least 8 chars, contain 1 uppercase, 1 lowercase, 1 number, and 1 special char.');
-      valid = false;
-    } else {
-      setPasswordError(undefined);
+    if (!PASSWORD_RE.test(password)) {
+      Alert.alert('Lỗi', 'Mật khẩu phải dài ít nhất 8 ký tự, bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt.');
+      return false;
     }
 
-    return valid;
+    return true;
   };
 
   const friendlyError = (code?: string): string => {
@@ -64,22 +61,21 @@ export default function LoginScreen() {
       case 'auth/wrong-password':
       case 'auth/user-not-found':
       case 'auth/invalid-email':
-        return 'Invalid email or password.';
+        return 'Sai tên đăng nhập hoặc mật khẩu.';
       case 'auth/email-already-in-use':
-        return 'An account already exists with this email.';
+        return 'Email này đã được sử dụng.';
       case 'auth/weak-password':
-        return 'Password must be at least 8 characters.';
+        return 'Mật khẩu quá yếu.';
       case 'auth/too-many-requests':
-        return 'Too many attempts. Please try again later.';
+        return 'Quá nhiều lần thử. Vui lòng thử lại sau.';
       case 'auth/network-request-failed':
-        return 'Network error. Check your connection and try again.';
+        return 'Lỗi kết nối. Vui lòng kiểm tra mạng và thử lại.';
       default:
-        return 'Something went wrong. Please try again.';
+        return 'Đã có lỗi xảy ra. Vui lòng thử lại sau.';
     }
   };
 
   const runAuth = async (action: 'signin' | 'signup') => {
-    setFormError(null);
     if (!validate()) {
       return;
     }
@@ -90,11 +86,10 @@ export default function LoginScreen() {
       } else {
         await signUp(email.trim(), password);
       }
-      // On success, the store listener will redirect automatically, but we can clear it here too
       setPassword('');
     } catch (err) {
       const code = err instanceof Error ? (err as { code?: string }).code : undefined;
-      setFormError(friendlyError(code));
+      Alert.alert('Lỗi', friendlyError(code));
       setPassword(''); // clear password for security
     } finally {
       setBusy(false);
@@ -116,13 +111,7 @@ export default function LoginScreen() {
           <FormField
             label="Email"
             value={email}
-            onChangeText={text => {
-              setEmail(text);
-              if (formError) {
-                setFormError(null);
-              }
-            }}
-            error={emailError}
+            onChangeText={text => setEmail(text)}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -135,27 +124,29 @@ export default function LoginScreen() {
           <FormField
             label="Password"
             value={password}
-            onChangeText={text => {
-              setPassword(text);
-              if (formError) {
-                setFormError(null);
-              }
-            }}
-            error={passwordError}
-            secureTextEntry
+            onChangeText={text => setPassword(text)}
+            secureTextEntry={!passwordVisible}
             autoCapitalize="none"
             autoComplete="password"
             textContentType="password"
             returnKeyType="done"
             onSubmitEditing={() => runAuth('signin')}
             editable={!busy}
+            rightIcon={
+              <Pressable 
+                onPress={() => setPasswordVisible(!passwordVisible)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}
+              >
+                <Ionicons 
+                  name={passwordVisible ? "eye-off" : "eye"} 
+                  size={24} 
+                  color={colors.outline} 
+                />
+              </Pressable>
+            }
           />
-
-          {formError != null ? (
-            <Text style={styles.formError} accessibilityRole="alert">
-              {formError}
-            </Text>
-          ) : null}
 
           <Pressable
             onPress={() => runAuth('signin')}
